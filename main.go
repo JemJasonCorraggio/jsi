@@ -59,21 +59,38 @@ func (a *App) TimeFilterHandler(w http.ResponseWriter, r *http.Request) {
 
 	var req TimeFilterRequest
 
-	err := json.NewDecoder(r.Body).Decode(&req)
-	if err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid json body", http.StatusBadRequest)
 		return
 	}
 
-	fromTime, err := time.Parse("2006-01-02T15:04", req.FromTime)
-	if err != nil {
-		http.Error(w, "invalid FromTime", http.StatusBadRequest)
+	// Validate DataTypes (STRICT MODE)
+	if len(req.DataTypes) == 0 {
+		http.Error(w, "DataTypes must include at least one type", http.StatusBadRequest)
 		return
 	}
 
-	toTime, err := time.Parse("2006-01-02T15:04", req.ToTime)
+	// Validate FromTime
+	if req.FromTime == "" {
+		http.Error(w, "FromTime is required", http.StatusBadRequest)
+		return
+	}
+
+	// Validate ToTime
+	if req.ToTime == "" {
+		http.Error(w, "ToTime is required", http.StatusBadRequest)
+		return
+	}
+
+	fromTime, err := time.Parse("2006-01-02T15:04:05", req.FromTime+":00")
 	if err != nil {
-		http.Error(w, "invalid ToTime", http.StatusBadRequest)
+		http.Error(w, "invalid FromTime format", http.StatusBadRequest)
+		return
+	}
+
+	toTime, err := time.Parse("2006-01-02T15:04:05", req.ToTime+":00")
+	if err != nil {
+		http.Error(w, "invalid ToTime format", http.StatusBadRequest)
 		return
 	}
 
@@ -82,7 +99,7 @@ func (a *App) TimeFilterHandler(w http.ResponseWriter, r *http.Request) {
 	for _, dataType := range req.DataTypes {
 		records, ok := a.store[dataType]
 		if !ok {
-			continue
+			continue // could also error, but keeping concise for now
 		}
 
 		for _, record := range records {
